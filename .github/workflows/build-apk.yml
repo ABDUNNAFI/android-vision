@@ -1,53 +1,52 @@
 name: Build Android Vision APK
-
 on:
   workflow_dispatch:
   push:
     paths:
       - 'android-vision-fixed.zip'
       - '.github/workflows/build-apk.yml'
-
-permissions:
-  contents: read
-  actions: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Extract Android Project
+      - name: Extract Project
         run: |
           unzip -q android-vision-fixed.zip
           chmod +x android-vision-main/gradlew
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 37
+      - name: Install Android SDK
         run: |
-          sdkmanager --list
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-37"
-
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL \
+            https://dl.google.com/android/repository/commandlinetools-linux-12266719_latest.zip \
+            -o /tmp/android-tools.zip
+          mkdir -p /tmp/android-tools
+          unzip -q /tmp/android-tools.zip -d /tmp/android-tools
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+          mv /tmp/android-tools/cmdline-tools/* \
+            "$ANDROID_HOME/cmdline-tools/latest/"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
+            "platforms;android-37" \
+            "build-tools;37.0.0" \
+            "platform-tools"
       - name: Build Android APK
         working-directory: android-vision-main
         run: |
           ./gradlew --no-daemon assembleDebug
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Android-Vision-APK
           path: android-vision-main/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          retention-days: 30
