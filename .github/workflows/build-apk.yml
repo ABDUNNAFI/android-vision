@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'android-vision-fixed.zip'
+      - 'android-vision-main.zip'
       - '.github/workflows/build-apk.yml'
 jobs:
   build:
