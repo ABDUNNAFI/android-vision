@@ -7,18 +7,19 @@ on:
       - 'android-vision-fixed.zip'
       - '.github/workflows/build-apk.yml'
 
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
-
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract Project
+      - name: Extract Android Project
         run: |
           unzip -q android-vision-fixed.zip
           chmod +x android-vision-main/gradlew
@@ -29,15 +30,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK
-        run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platforms;android-37"
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Build APK
+      - name: Install Android SDK 37
+        run: |
+          sdkmanager --list
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-37"
+
+      - name: Build Android APK
         working-directory: android-vision-main
-        run: ./gradlew --no-daemon assembleDebug
+        run: |
+          ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -45,3 +50,4 @@ jobs:
           name: Android-Vision-APK
           path: android-vision-main/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 30
