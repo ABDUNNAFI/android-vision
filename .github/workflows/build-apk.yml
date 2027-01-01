@@ -10,10 +10,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Extract Project
+      - name: Extract Android Project
         run: |
           unzip -q android-vision-fixed.zip
           chmod +x android-vision-main/gradlew
@@ -22,25 +23,34 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - name: Install Android SDK
         run: |
           mkdir -p "$ANDROID_HOME/cmdline-tools"
-          curl -fsSL \
+          curl -fL \
             https://dl.google.com/android/repository/commandlinetools-linux-12266719_latest.zip \
             -o /tmp/android-tools.zip
           mkdir -p /tmp/android-tools
           unzip -q /tmp/android-tools.zip -d /tmp/android-tools
           rm -rf "$ANDROID_HOME/cmdline-tools/latest"
-          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
-          mv /tmp/android-tools/cmdline-tools/* \
-            "$ANDROID_HOME/cmdline-tools/latest/"
+          mv /tmp/android-tools/cmdline-tools \
+            "$ANDROID_HOME/cmdline-tools/latest"
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
-            "platforms;android-37" \
+          chmod +x "$SDKMANAGER"
+          yes | "$SDKMANAGER" \
+            --sdk_root="$ANDROID_HOME" \
+            --licenses || true
+          "$SDKMANAGER" \
+            --sdk_root="$ANDROID_HOME" \
+            "platforms;android-37.0" \
             "build-tools;37.0.0" \
             "platform-tools"
-      - name: Build Android APK
+      - name: Verify Android SDK
+        run: |
+          echo "Android SDK installation:"
+          ls -la "$ANDROID_HOME/platforms"
+          ls -la "$ANDROID_HOME/build-tools"
+      - name: Build Android Vision APK
         working-directory: android-vision-main
         run: |
           ./gradlew --no-daemon assembleDebug
@@ -50,3 +60,4 @@ jobs:
           name: Android-Vision-APK
           path: android-vision-main/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 14
