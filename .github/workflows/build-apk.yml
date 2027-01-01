@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Extract Android Project
         run: |
-          unzip -q android-vision-fixed.zip
+          unzip -q android-vision-main.zip
           chmod +x android-vision-main/gradlew
       - name: Setup Java
         uses: actions/setup-java@v4
