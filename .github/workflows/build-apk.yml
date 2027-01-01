@@ -1,29 +1,39 @@
 name: Build Android Vision APK
+
 on:
   workflow_dispatch:
   push:
     paths:
       - 'android-vision-main.zip'
       - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Extract Android Project
         run: |
           unzip -q android-vision-main.zip
           chmod +x android-vision-main/gradlew
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
+
       - name: Install Android SDK
         run: |
           mkdir -p "$ANDROID_HOME/cmdline-tools"
@@ -45,16 +55,37 @@ jobs:
             "platforms;android-37.0" \
             "build-tools;37.0.0" \
             "platform-tools"
+
       - name: Verify Android SDK
         run: |
           echo "Android SDK installation:"
           ls -la "$ANDROID_HOME/platforms"
           ls -la "$ANDROID_HOME/build-tools"
+
       - name: Build Android Vision APK
         working-directory: android-vision-main
         run: |
           ./gradlew --no-daemon assembleDebug
-      - name: Upload APK
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(find android-vision-main/app/build/outputs/apk/debug \
+            -name '*.apk' -print -quit)
+
+          if [ -z "$APK" ]; then
+            echo "APK not found!"
+            exit 1
+          fi
+
+          TAG="v1.0.${{ github.run_number }}"
+
+          gh release create "$TAG" "$APK" \
+            --title "Android Vision $TAG" \
+            --notes "Android Vision APK - $TAG"
+
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Android-Vision-APK
